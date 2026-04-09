@@ -1,0 +1,6 @@
+playwright==1.49.1
+asyncpg==0.30.0
+openai==1.59.7
+unstructured[pdf]==0.16.12
+pytesseract==0.3.13
+Pillow==11.1.0

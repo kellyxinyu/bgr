@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #1a1a2e;
+  --bg-secondary: #16213e;
+  --bg-card: #0f3460;
+  --accent: #e94560;
+  --text-primary: #eaeaea;
+  --text-secondary: #a0a0b0;
+}
+
+body {
+  @apply bg-surface text-gray-100 antialiased;
+}
+
+/* Night mode optimized - low glare for game night */
+.dark {
+  color-scheme: dark;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-surface;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-surface-card rounded-full;
+}
+
+/* Confidence badges */
+.badge-direct {
+  @apply bg-green-800/60 text-green-300 border border-green-600/40;
+}
+.badge-inference {
+  @apply bg-yellow-800/60 text-yellow-300 border border-yellow-600/40;
+}
+.badge-ambiguity {
+  @apply bg-red-800/60 text-red-300 border border-red-600/40;
+}

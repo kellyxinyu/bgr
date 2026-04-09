@@ -1,0 +1,79 @@
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {},
+  "deploy": {},
+  "services": {
+    "backend": {
+      "source": {
+        "type": "directory",
+        "directory": "backend"
+      },
+      "build": {
+        "builder": "DOCKERFILE",
+        "dockerfilePath": "backend/Dockerfile"
+      },
+      "deploy": {
+        "healthcheckPath": "/health",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 3
+      },
+      "networking": {
+        "servicePort": 8000
+      },
+      "variables": {
+        "DATABASE_URL": "${{Postgres.DATABASE_URL}}",
+        "REDIS_URL": "${{Redis.REDIS_URL}}",
+        "OPENAI_API_KEY": "${{shared.OPENAI_API_KEY}}",
+        "FRONTEND_URL": "${{Frontend.RAILWAY_PUBLIC_DOMAIN}}"
+      }
+    },
+    "frontend": {
+      "source": {
+        "type": "directory",
+        "directory": "frontend"
+      },
+      "build": {
+        "builder": "DOCKERFILE",
+        "dockerfilePath": "frontend/Dockerfile"
+      },
+      "deploy": {
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 3
+      },
+      "networking": {
+        "servicePort": 3000
+      },
+      "variables": {
+        "NEXT_PUBLIC_API_URL": "https://${{Backend.RAILWAY_PUBLIC_DOMAIN}}/api"
+      }
+    },
+    "scraper": {
+      "source": {
+        "type": "directory",
+        "directory": "scraper"
+      },
+      "build": {
+        "builder": "DOCKERFILE",
+        "dockerfilePath": "scraper/Dockerfile"
+      },
+      "deploy": {
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 3
+      },
+      "variables": {
+        "DATABASE_URL": "${{Postgres.DATABASE_URL}}",
+        "OPENAI_API_KEY": "${{shared.OPENAI_API_KEY}}",
+        "SCRAPER_INTERVAL_HOURS": "24"
+      }
+    },
+    "Postgres": {
+      "plugin": "postgresql",
+      "variables": {
+        "POSTGRES_INITDB_ARGS": "--data-checksums"
+      }
+    },
+    "Redis": {
+      "plugin": "redis"
+    }
+  }
+}
