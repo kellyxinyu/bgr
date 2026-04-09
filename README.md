@@ -34,62 +34,190 @@ AI-powered board game rules assistant that scrapes rule PDFs, indexes them with 
 - **Version Locking**: Select game + specific version/expansion before querying
 - **Redis Caching**: Common questions served instantly without hitting the LLM
 
-## Local Development
+## Local Test Deploy (Docker Compose)
+
+Everything runs locally via Docker Compose — no Railway account needed.
 
 ### Prerequisites
 
-- Docker & Docker Compose
-- An OpenAI API key
+- **Docker Desktop** (includes Docker Compose) — [install](https://www.docker.com/products/docker-desktop/)
+- **An OpenAI API key** — [get one](https://platform.openai.com/api-keys)
 
-### Quick Start
+### Step-by-step
 
 ```bash
-# 1. Clone and configure
-cd board-game-rule-assistant
+# 1. Clone the repo
+git clone https://github.com/kellyxinyu/bgr.git
+cd bgr
+
+# 2. Create your .env from the example
 cp .env.example .env
-# Edit .env and set your OPENAI_API_KEY
-
-# 2. Start all services
-docker compose up --build
-
-# 3. Access
-# Frontend: http://localhost:3000
-# Backend:  http://localhost:8000
-# API docs: http://localhost:8000/docs
 ```
 
-### Run services individually
+Edit `.env` and set **at minimum**:
+```
+OPENAI_API_KEY=sk-your-key-here
+```
 
 ```bash
-# Backend
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+# 3. Build and start all 5 services (postgres, redis, backend, frontend, scraper)
+docker compose up --build
+```
 
-# Frontend
+Wait for the logs to settle (the backend will print `Uvicorn running on 0.0.0.0:8000`).
+
+```bash
+# 4. Verify the backend is healthy
+curl http://localhost:8000/health
+# → {"status":"ok"}
+
+# 5. Open the frontend
+open http://localhost:3000
+```
+
+The scraper runs automatically on startup and will begin indexing the default game list. You can also trigger a one-shot scrape:
+
+```bash
+# Scrape a specific game manually
+docker compose run --rm scraper python -m scraper.main --once "Catan"
+```
+
+### Run services individually (without Docker)
+
+If you prefer running outside Docker, you need PostgreSQL (with pgvector) and Redis running locally.
+
+```bash
+# Terminal 1 — Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# Terminal 2 — Frontend
 cd frontend
 npm install
 npm run dev
 
-# Scraper (one-shot for a specific game)
+# Terminal 3 — Scraper (one-shot)
 cd scraper
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
 python -m scraper.main --once "Root"
 ```
 
-## Deploy to Railway
+### Stopping
 
-1. Push this repo to GitHub/GitLab
-2. Create a new Railway project
-3. Connect your repo — Railway will auto-detect `railway.json`
-4. Add a shared variable `OPENAI_API_KEY` in the project settings
-5. Railway will provision PostgreSQL (with pgvector) and Redis automatically
-6. After deploy, run the pgvector extension init:
-   ```sql
-   CREATE EXTENSION IF NOT EXISTS vector;
-   ```
-   (The backend also runs this on startup via `init_db()`)
+```bash
+# Stop all containers
+docker compose down
+
+# Stop and delete all data (fresh start)
+docker compose down -v
+```
+
+---
+
+## Deploy to Railway (Production)
+
+### Prerequisites
+
+- A [Railway](https://railway.app/) account (free tier works for testing)
+- The [Railway CLI](https://docs.railway.app/guides/cli) installed (`npm i -g @railway/cli`)
+
+### Step-by-step
+
+#### 1. Login to Railway CLI
+
+```bash
+railway login
+```
+
+#### 2. Create a new Railway project
+
+```bash
+railway init
+# Pick a project name, e.g. "board-game-rule-assistant"
+```
+
+#### 3. Provision PostgreSQL and Redis
+
+Go to your project at [railway.app](https://railway.app/dashboard), then:
+
+1. Click **"+ New"** → **"Database"** → **"PostgreSQL"**
+   - Railway's PostgreSQL includes pgvector by default
+2. Click **"+ New"** → **"Database"** → **"Redis"**
+
+Or via CLI:
+```bash
+railway add --plugin postgresql
+railway add --plugin redis
+```
+
+#### 4. Set environment variables
+
+In the Railway dashboard, go to **Project Settings** → **Variables** → **Shared Variables**:
+
+| Variable | Value |
+|----------|-------|
+| `OPENAI_API_KEY` | `sk-your-key-here` |
+
+The `railway.json` file wires `DATABASE_URL` and `REDIS_URL` automatically from the provisioned databases.
+
+#### 5. Deploy
+
+```bash
+# Link your repo
+railway link
+
+# Deploy all services
+railway up
+```
+
+Railway reads `railway.json` and deploys three services:
+- **backend** → FastAPI on port 8000
+- **frontend** → Next.js on port 3000
+- **scraper** → Playwright worker (runs on a schedule)
+
+#### 6. Expose the frontend publicly
+
+In the Railway dashboard:
+1. Click on the **frontend** service
+2. Go to **Settings** → **Networking**
+3. Click **"Generate Domain"** to get a public URL (e.g. `bgr-frontend.up.railway.app`)
+
+Do the same for the **backend** service so the frontend can reach the API.
+
+#### 7. Update the frontend API URL
+
+After you have the backend's public domain, update the frontend's environment variable in the Railway dashboard:
+
+```
+NEXT_PUBLIC_API_URL=https://your-backend-domain.up.railway.app/api
+```
+
+Then redeploy the frontend.
+
+#### 8. Verify
+
+```bash
+# Health check
+curl https://your-backend-domain.up.railway.app/health
+
+# Open your frontend
+open https://your-frontend-domain.up.railway.app
+```
+
+### Redeploying after code changes
+
+```bash
+git add -A && git commit -m "your changes"
+git push origin main
+
+# Railway auto-deploys on push if GitHub integration is linked
+# Otherwise, manually:
+railway up
+```
 
 ## API Endpoints
 
